@@ -1,0 +1,354 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Trusted central resident profile provisioned in Rexon Management App and shared with Residential App.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "phone": { "type": "string" },
+        "emergencyContact": { "type": "string" },
+        "role": { "type": "string", "enum": ["flat_owner", "tenant", "family_member"] },
+        "organizationId": { "type": "string" },
+        "societyId": { "type": "string" },
+        "societyName": { "type": "string" },
+        "towerId": { "type": "string" },
+        "towerName": { "type": "string" },
+        "wingId": { "type": "string" },
+        "wingName": { "type": "string" },
+        "flatId": { "type": "string" },
+        "flatNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "residentialAccess": { "type": "boolean" },
+        "invitationId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["uid", "email", "displayName", "role", "organizationId", "societyId", "societyName", "flatId", "flatNumber", "status", "residentialAccess", "createdAt", "updatedAt"]
+    },
+    "ResidentInvitation": {
+      "title": "ResidentInvitation",
+      "description": "Authorized invitation created by Society Admin in Rexon Management App for flat owners, tenants, or family members.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["flat_owner", "tenant", "family_member"] },
+        "organizationId": { "type": "string" },
+        "societyId": { "type": "string" },
+        "societyName": { "type": "string" },
+        "towerId": { "type": "string" },
+        "towerName": { "type": "string" },
+        "wingId": { "type": "string" },
+        "wingName": { "type": "string" },
+        "flatId": { "type": "string" },
+        "flatNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "revoked"] },
+        "acceptedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "organizationId", "societyId", "societyName", "flatId", "flatNumber", "status", "createdAt", "updatedAt"]
+    },
+    "Society": {
+      "title": "Society",
+      "description": "Registered residential society managed in Rexon Management App.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string" },
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "helplinePhone": { "type": "string" },
+        "securityGatePhone": { "type": "string" },
+        "officeEmail": { "type": "string" },
+        "visitorApprovalEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizationId", "name", "visitorApprovalEnabled"]
+    },
+    "Flat": {
+      "title": "Flat",
+      "description": "Flat details linked to Tower, Wing, and Society.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string" },
+        "societyId": { "type": "string" },
+        "towerId": { "type": "string" },
+        "towerName": { "type": "string" },
+        "wingId": { "type": "string" },
+        "wingName": { "type": "string" },
+        "flatNumber": { "type": "string" },
+        "floor": { "type": "integer" },
+        "areaSqFt": { "type": "integer" },
+        "occupancyType": { "type": "string", "enum": ["owner_occupied", "rented", "vacant"] },
+        "intercomExt": { "type": "string" },
+        "parkingSlots": { "type": "string" },
+        "visitorApprovalEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizationId", "societyId", "towerName", "wingName", "flatNumber", "occupancyType", "visitorApprovalEnabled"]
+    },
+    "FamilyMember": {
+      "title": "FamilyMember",
+      "description": "Authorized family member residing in the assigned flat.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string" },
+        "societyId": { "type": "string" },
+        "flatId": { "type": "string" },
+        "name": { "type": "string" },
+        "relation": { "type": "string" },
+        "phone": { "type": "string" },
+        "ageGroup": { "type": "string" },
+        "residentialAccess": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "addedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizationId", "societyId", "flatId", "name", "relation", "residentialAccess", "status", "addedByUid", "createdAt", "updatedAt"]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "Registered vehicle assigned to the resident's flat.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string" },
+        "societyId": { "type": "string" },
+        "flatId": { "type": "string" },
+        "vehicleNumber": { "type": "string" },
+        "vehicleType": { "type": "string", "enum": ["Car", "Bike", "Scooter", "EV"] },
+        "modelName": { "type": "string" },
+        "color": { "type": "string" },
+        "parkingSlot": { "type": "string" },
+        "stickerNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "addedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizationId", "societyId", "flatId", "vehicleNumber", "vehicleType", "status", "addedByUid", "createdAt", "updatedAt"]
+    },
+    "Visitor": {
+      "title": "Visitor",
+      "description": "Visitor entry and pre-approval record scoped to the resident's flat.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string" },
+        "societyId": { "type": "string" },
+        "flatId": { "type": "string" },
+        "visitorName": { "type": "string" },
+        "phone": { "type": "string" },
+        "purpose": { "type": "string", "enum": ["Guest", "Delivery", "Cab", "Service"] },
+        "vehicleNumber": { "type": "string" },
+        "gateName": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending_approval", "approved", "rejected", "checked_in", "checked_out"] },
+        "passCode": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "entryTime": { "type": "string", "format": "date-time" },
+        "exitTime": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizationId", "societyId", "flatId", "visitorName", "purpose", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "MaintenanceBill": {
+      "title": "MaintenanceBill",
+      "description": "Monthly society maintenance bill generated from Rexon Management App.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string" },
+        "societyId": { "type": "string" },
+        "flatId": { "type": "string" },
+        "billingPeriod": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "baseAmount": { "type": "number" },
+        "waterCharges": { "type": "number" },
+        "sinkingFund": { "type": "number" },
+        "penaltyAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["unpaid", "overdue", "paid"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizationId", "societyId", "flatId", "billingPeriod", "dueDate", "totalAmount", "status", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Maintenance payment confirmation and receipt history for the flat.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string" },
+        "societyId": { "type": "string" },
+        "flatId": { "type": "string" },
+        "billId": { "type": "string" },
+        "billingPeriod": { "type": "string" },
+        "amountPaid": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "Bank Transfer", "Card", "Cheque"] },
+        "transactionRef": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "paidByUid": { "type": "string" },
+        "paidByName": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending_verification", "verified", "failed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizationId", "societyId", "flatId", "billId", "billingPeriod", "amountPaid", "paymentMethod", "transactionRef", "paidByUid", "paidByName", "status", "createdAt", "updatedAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Resident complaint/helpdesk ticket synced with Society Admin.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string" },
+        "societyId": { "type": "string" },
+        "flatId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High"] },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved", "closed"] },
+        "createdByUid": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "adminResponse": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizationId", "societyId", "flatId", "title", "category", "description", "priority", "status", "createdByUid", "createdByName", "createdAt", "updatedAt"]
+    },
+    "SocietyNotice": {
+      "title": "SocietyNotice",
+      "description": "Official society notice published by Society Admin.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string" },
+        "societyId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string" },
+        "priority": { "type": "string", "enum": ["normal", "important", "urgent"] },
+        "issuedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizationId", "societyId", "title", "body", "category", "priority", "createdAt", "updatedAt"]
+    },
+    "SocietyAnnouncement": {
+      "title": "SocietyAnnouncement",
+      "description": "Community announcement or event posted by Society Admin.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string" },
+        "societyId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string" },
+        "eventDateText": { "type": "string" },
+        "venue": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizationId", "societyId", "title", "body", "category", "pinned", "createdAt", "updatedAt"]
+    },
+    "ResidentNotification": {
+      "title": "ResidentNotification",
+      "description": "Targeted notification for a specific resident user.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string" },
+        "societyId": { "type": "string" },
+        "flatId": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizationId", "societyId", "flatId", "userId", "title", "message", "type", "read", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Help and support inquiry submitted by an authorized resident.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string" },
+        "societyId": { "type": "string" },
+        "flatId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "subject": { "type": "string" },
+        "category": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizationId", "societyId", "flatId", "userId", "userName", "subject", "category", "message", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Central user profiles indexed by Firebase Auth UID."
+    },
+    "/resident_invitations/{inviteId}": {
+      "schema": { "$ref": "#/entities/ResidentInvitation" },
+      "description": "Society Admin-issued resident invitations matched by verified email."
+    },
+    "/societies/{societyId}": {
+      "schema": { "$ref": "#/entities/Society" },
+      "description": "Registered societies managed in Rexon Management App."
+    },
+    "/flats/{flatId}": {
+      "schema": { "$ref": "#/entities/Flat" },
+      "description": "Flats under towers/wings/societies."
+    },
+    "/family_members/{memberId}": {
+      "schema": { "$ref": "#/entities/FamilyMember" },
+      "description": "Family members associated with a specific flat."
+    },
+    "/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/Vehicle" },
+      "description": "Vehicles registered to a specific flat."
+    },
+    "/visitors/{visitorId}": {
+      "schema": { "$ref": "#/entities/Visitor" },
+      "description": "Visitor entries and pre-approvals for a flat."
+    },
+    "/maintenance_bills/{billId}": {
+      "schema": { "$ref": "#/entities/MaintenanceBill" },
+      "description": "Maintenance invoices issued to a flat."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Resident maintenance payment submissions and receipts."
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Complaints raised by residents for their flat or society."
+    },
+    "/notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/SocietyNotice" },
+      "description": "Official notices scoped to a society."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/SocietyAnnouncement" },
+      "description": "Society announcements and events scoped to a society."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/ResidentNotification" },
+      "description": "Per-resident notifications."
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Resident help and support tickets."
+    }
+  }
+}

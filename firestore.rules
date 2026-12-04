@@ -1,0 +1,486 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function hasUserDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveResident() {
+      return hasUserDoc() &&
+             userDoc().status == 'active' &&
+             userDoc().residentialAccess == true &&
+             userDoc().role in ['flat_owner', 'tenant', 'family_member'] &&
+             userDoc().organizationId is string && userDoc().organizationId.size() > 0 &&
+             userDoc().societyId is string && userDoc().societyId.size() > 0 &&
+             userDoc().flatId is string && userDoc().flatId.size() > 0;
+    }
+
+    function isOwnerOrTenant() {
+      return isActiveResident() && userDoc().role in ['flat_owner', 'tenant'];
+    }
+
+    function matchesResidentSociety(data) {
+      return data.organizationId == userDoc().organizationId &&
+             data.societyId == userDoc().societyId;
+    }
+
+    function matchesResidentFlat(data) {
+      return matchesResidentSociety(data) &&
+             data.flatId == userDoc().flatId;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 24)) &&
+             (!('emergencyContact' in data) || (data.emergencyContact is string && data.emergencyContact.size() <= 60)) &&
+             data.role in ['flat_owner', 'tenant', 'family_member'] &&
+             data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128 &&
+             data.societyId is string && data.societyId.size() >= 1 && data.societyId.size() <= 128 &&
+             data.societyName is string && data.societyName.size() >= 1 && data.societyName.size() <= 120 &&
+             (!('towerId' in data) || (data.towerId is string && data.towerId.size() <= 128)) &&
+             (!('towerName' in data) || (data.towerName is string && data.towerName.size() <= 60)) &&
+             (!('wingId' in data) || (data.wingId is string && data.wingId.size() <= 128)) &&
+             (!('wingName' in data) || (data.wingName is string && data.wingName.size() <= 60)) &&
+             data.flatId is string && data.flatId.size() >= 1 && data.flatId.size() <= 128 &&
+             data.flatNumber is string && data.flatNumber.size() >= 1 && data.flatNumber.size() <= 40 &&
+             data.status in ['active', 'inactive'] &&
+             data.residentialAccess is bool &&
+             (!('invitationId' in data) || (data.invitationId is string && isValidId(data.invitationId))) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFamilyMember(data) {
+      return data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128 &&
+             data.societyId is string && data.societyId.size() >= 1 && data.societyId.size() <= 128 &&
+             data.flatId is string && data.flatId.size() >= 1 && data.flatId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.relation is string && data.relation.size() >= 1 && data.relation.size() <= 40 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 24)) &&
+             (!('ageGroup' in data) || (data.ageGroup is string && data.ageGroup.size() <= 30)) &&
+             data.residentialAccess is bool &&
+             data.status in ['active', 'inactive'] &&
+             data.addedByUid is string && data.addedByUid.size() >= 1 && data.addedByUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVehicle(data) {
+      return data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128 &&
+             data.societyId is string && data.societyId.size() >= 1 && data.societyId.size() <= 128 &&
+             data.flatId is string && data.flatId.size() >= 1 && data.flatId.size() <= 128 &&
+             data.vehicleNumber is string && data.vehicleNumber.size() >= 3 && data.vehicleNumber.size() <= 24 &&
+             data.vehicleType in ['Car', 'Bike', 'Scooter', 'EV'] &&
+             (!('modelName' in data) || (data.modelName is string && data.modelName.size() <= 60)) &&
+             (!('color' in data) || (data.color is string && data.color.size() <= 30)) &&
+             (!('parkingSlot' in data) || (data.parkingSlot is string && data.parkingSlot.size() <= 30)) &&
+             (!('stickerNumber' in data) || (data.stickerNumber is string && data.stickerNumber.size() <= 30)) &&
+             data.status in ['active', 'inactive'] &&
+             data.addedByUid is string && data.addedByUid.size() >= 1 && data.addedByUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVisitor(data) {
+      return data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128 &&
+             data.societyId is string && data.societyId.size() >= 1 && data.societyId.size() <= 128 &&
+             data.flatId is string && data.flatId.size() >= 1 && data.flatId.size() <= 128 &&
+             data.visitorName is string && data.visitorName.size() >= 1 && data.visitorName.size() <= 80 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 24)) &&
+             data.purpose in ['Guest', 'Delivery', 'Cab', 'Service'] &&
+             (!('vehicleNumber' in data) || (data.vehicleNumber is string && data.vehicleNumber.size() <= 24)) &&
+             (!('gateName' in data) || (data.gateName is string && data.gateName.size() <= 40)) &&
+             data.status in ['pending_approval', 'approved', 'rejected', 'checked_in', 'checked_out'] &&
+             (!('passCode' in data) || (data.passCode is string && data.passCode.size() <= 16)) &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             (!('entryTime' in data) || data.entryTime is timestamp) &&
+             (!('exitTime' in data) || data.exitTime is timestamp) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPayment(data) {
+      return data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128 &&
+             data.societyId is string && data.societyId.size() >= 1 && data.societyId.size() <= 128 &&
+             data.flatId is string && data.flatId.size() >= 1 && data.flatId.size() <= 128 &&
+             data.billId is string && isValidId(data.billId) &&
+             data.billingPeriod is string && data.billingPeriod.size() >= 1 && data.billingPeriod.size() <= 60 &&
+             data.amountPaid is number && data.amountPaid > 0 &&
+             data.paymentMethod in ['UPI', 'Bank Transfer', 'Card', 'Cheque'] &&
+             data.transactionRef is string && data.transactionRef.size() >= 3 && data.transactionRef.size() <= 80 &&
+             (!('receiptNumber' in data) || (data.receiptNumber is string && data.receiptNumber.size() <= 60)) &&
+             data.paidByUid is string && data.paidByUid.size() >= 1 && data.paidByUid.size() <= 128 &&
+             data.paidByName is string && data.paidByName.size() >= 1 && data.paidByName.size() <= 80 &&
+             data.status in ['pending_verification', 'verified', 'failed'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidComplaint(data) {
+      return data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128 &&
+             data.societyId is string && data.societyId.size() >= 1 && data.societyId.size() <= 128 &&
+             data.flatId is string && data.flatId.size() >= 1 && data.flatId.size() <= 128 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 40 &&
+             data.description is string && data.description.size() >= 5 && data.description.size() <= 1000 &&
+             data.priority in ['Low', 'Medium', 'High'] &&
+             data.status in ['open', 'in_progress', 'resolved', 'closed'] &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 80 &&
+             (!('adminResponse' in data) || (data.adminResponse is string && data.adminResponse.size() <= 1000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128 &&
+             data.societyId is string && data.societyId.size() >= 1 && data.societyId.size() <= 128 &&
+             data.flatId is string && data.flatId.size() >= 1 && data.flatId.size() <= 128 &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             data.type is string && data.type.size() >= 1 && data.type.size() <= 40 &&
+             data.read is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSupportTicket(data) {
+      return data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128 &&
+             data.societyId is string && data.societyId.size() >= 1 && data.societyId.size() <= 128 &&
+             data.flatId is string && data.flatId.size() >= 1 && data.flatId.size() <= 128 &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+             data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 120 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 50 &&
+             data.message is string && data.message.size() >= 5 && data.message.size() <= 1000 &&
+             data.status in ['open', 'in_progress', 'resolved'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Central User Profiles (owned read, strictly immutable RBAC/org/society/flat fields)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      // Resident can ONLY create their profile by claiming a verified Society Admin invitation
+      allow create: if isValidId(userId) &&
+                       isSignedIn() &&
+                       request.auth.uid == userId &&
+                       request.auth.token.email_verified == true &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().uid == request.auth.uid &&
+                       incoming().email == request.auth.token.email &&
+                       incoming().status == 'active' &&
+                       incoming().residentialAccess == true &&
+                       incoming().invitationId is string &&
+                       isValidId(incoming().invitationId) &&
+                       incoming().keys().hasAll(['uid', 'email', 'displayName', 'role', 'organizationId', 'societyId', 'societyName', 'flatId', 'flatNumber', 'status', 'residentialAccess', 'invitationId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'displayName', 'phone', 'emergencyContact', 'role', 'organizationId', 'societyId', 'societyName', 'towerId', 'towerName', 'wingId', 'wingName', 'flatId', 'flatNumber', 'status', 'residentialAccess', 'invitationId', 'createdAt', 'updatedAt']) &&
+                       exists(/databases/$(database)/documents/resident_invitations/$(incoming().invitationId)) &&
+                       get(/databases/$(database)/documents/resident_invitations/$(incoming().invitationId)).data.status == 'pending' &&
+                       get(/databases/$(database)/documents/resident_invitations/$(incoming().invitationId)).data.email == request.auth.token.email &&
+                       incoming().role == get(/databases/$(database)/documents/resident_invitations/$(incoming().invitationId)).data.role &&
+                       incoming().organizationId == get(/databases/$(database)/documents/resident_invitations/$(incoming().invitationId)).data.organizationId &&
+                       incoming().societyId == get(/databases/$(database)/documents/resident_invitations/$(incoming().invitationId)).data.societyId &&
+                       incoming().flatId == get(/databases/$(database)/documents/resident_invitations/$(incoming().invitationId)).data.flatId &&
+                       getAfter(/databases/$(database)/documents/resident_invitations/$(incoming().invitationId)).data.status == 'accepted' &&
+                       getAfter(/databases/$(database)/documents/resident_invitations/$(incoming().invitationId)).data.acceptedByUid == request.auth.uid;
+
+      // Active resident can update ONLY personal contact fields; role/org/society/flat/status are strictly locked
+      allow update: if isValidId(userId) &&
+                       isActiveResident() &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().email == existing().email &&
+                       incoming().role == existing().role &&
+                       incoming().organizationId == existing().organizationId &&
+                       incoming().societyId == existing().societyId &&
+                       incoming().flatId == existing().flatId &&
+                       incoming().status == existing().status &&
+                       incoming().residentialAccess == existing().residentialAccess &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'emergencyContact', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // 2. Authorized Resident Invitations (created in Rexon Management App; claimed atomically by verified email)
+    match /resident_invitations/{inviteId} {
+      allow get: if isValidId(inviteId) &&
+                    isSignedIn() &&
+                    request.auth.token.email_verified == true &&
+                    resource.data.email == request.auth.token.email;
+      allow list: if isSignedIn() &&
+                     request.auth.token.email_verified == true &&
+                     resource.data.email == request.auth.token.email;
+      allow create, delete: if false;
+      allow update: if isValidId(inviteId) &&
+                       isSignedIn() &&
+                       request.auth.token.email_verified == true &&
+                       existing().email == request.auth.token.email &&
+                       existing().status == 'pending' &&
+                       incoming().status == 'accepted' &&
+                       incoming().acceptedByUid == request.auth.uid &&
+                       incoming().email == existing().email &&
+                       incoming().role == existing().role &&
+                       incoming().organizationId == existing().organizationId &&
+                       incoming().societyId == existing().societyId &&
+                       incoming().flatId == existing().flatId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'acceptedByUid', 'updatedAt']) &&
+                       existsAfter(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    // 3. Societies (read-only for active residents of that society)
+    match /societies/{societyId} {
+      allow get: if isValidId(societyId) &&
+                    isActiveResident() &&
+                    resource.data.organizationId == userDoc().organizationId &&
+                    societyId == userDoc().societyId;
+      allow list, create, update, delete: if false;
+    }
+
+    // 4. Flats (read-only for active residents of that flat)
+    match /flats/{flatId} {
+      allow get: if isValidId(flatId) &&
+                    isActiveResident() &&
+                    matchesResidentSociety(resource.data) &&
+                    flatId == userDoc().flatId;
+      allow list, create, update, delete: if false;
+    }
+
+    // 5. Family Members (scoped to resident's flat; owners/tenants can manage)
+    match /family_members/{memberId} {
+      allow get: if isValidId(memberId) && isActiveResident() && matchesResidentFlat(resource.data);
+      allow list: if isActiveResident() && matchesResidentFlat(resource.data);
+
+      allow create: if isValidId(memberId) &&
+                       isOwnerOrTenant() &&
+                       isValidFamilyMember(incoming()) &&
+                       matchesResidentFlat(incoming()) &&
+                       incoming().addedByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['organizationId', 'societyId', 'flatId', 'name', 'relation', 'residentialAccess', 'status', 'addedByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['organizationId', 'societyId', 'flatId', 'name', 'relation', 'phone', 'ageGroup', 'residentialAccess', 'status', 'addedByUid', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidId(memberId) &&
+                       isOwnerOrTenant() &&
+                       matchesResidentFlat(existing()) &&
+                       isValidFamilyMember(incoming()) &&
+                       incoming().organizationId == existing().organizationId &&
+                       incoming().societyId == existing().societyId &&
+                       incoming().flatId == existing().flatId &&
+                       incoming().addedByUid == existing().addedByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'relation', 'phone', 'ageGroup', 'residentialAccess', 'status', 'updatedAt']);
+
+      allow delete: if isValidId(memberId) && isOwnerOrTenant() && matchesResidentFlat(existing());
+    }
+
+    // 6. Vehicles (scoped to resident's flat; owners/tenants can manage)
+    match /vehicles/{vehicleId} {
+      allow get: if isValidId(vehicleId) && isActiveResident() && matchesResidentFlat(resource.data);
+      allow list: if isActiveResident() && matchesResidentFlat(resource.data);
+
+      allow create: if isValidId(vehicleId) &&
+                       isOwnerOrTenant() &&
+                       isValidVehicle(incoming()) &&
+                       matchesResidentFlat(incoming()) &&
+                       incoming().addedByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['organizationId', 'societyId', 'flatId', 'vehicleNumber', 'vehicleType', 'status', 'addedByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['organizationId', 'societyId', 'flatId', 'vehicleNumber', 'vehicleType', 'modelName', 'color', 'parkingSlot', 'stickerNumber', 'status', 'addedByUid', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidId(vehicleId) &&
+                       isOwnerOrTenant() &&
+                       matchesResidentFlat(existing()) &&
+                       isValidVehicle(incoming()) &&
+                       incoming().organizationId == existing().organizationId &&
+                       incoming().societyId == existing().societyId &&
+                       incoming().flatId == existing().flatId &&
+                       incoming().addedByUid == existing().addedByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['vehicleNumber', 'vehicleType', 'modelName', 'color', 'parkingSlot', 'status', 'updatedAt']);
+
+      allow delete: if isValidId(vehicleId) && isOwnerOrTenant() && matchesResidentFlat(existing());
+    }
+
+    // 7. Visitors & Visitor Approval (scoped to resident's flat)
+    match /visitors/{visitorId} {
+      allow get: if isValidId(visitorId) && isActiveResident() && matchesResidentFlat(resource.data);
+      allow list: if isActiveResident() && matchesResidentFlat(resource.data);
+
+      // Residents can pre-approve an expected visitor
+      allow create: if isValidId(visitorId) &&
+                       isActiveResident() &&
+                       isValidVisitor(incoming()) &&
+                       matchesResidentFlat(incoming()) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().status == 'approved' &&
+                       incoming().keys().hasAll(['organizationId', 'societyId', 'flatId', 'visitorName', 'purpose', 'status', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['organizationId', 'societyId', 'flatId', 'visitorName', 'phone', 'purpose', 'vehicleNumber', 'gateName', 'status', 'passCode', 'createdByUid', 'entryTime', 'exitTime', 'createdAt', 'updatedAt']);
+
+      // Residents can approve or reject only pending_approval entries (terminal states locked)
+      allow update: if isValidId(visitorId) &&
+                       isActiveResident() &&
+                       matchesResidentFlat(existing()) &&
+                       isValidVisitor(incoming()) &&
+                       existing().status == 'pending_approval' &&
+                       incoming().status in ['approved', 'rejected'] &&
+                       incoming().organizationId == existing().organizationId &&
+                       incoming().societyId == existing().societyId &&
+                       incoming().flatId == existing().flatId &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // 8. Maintenance Bills (read-only for residents of that flat; managed by Society Admin)
+    match /maintenance_bills/{billId} {
+      allow get: if isValidId(billId) && isActiveResident() && matchesResidentFlat(resource.data);
+      allow list: if isActiveResident() && matchesResidentFlat(resource.data);
+      allow create, update, delete: if false;
+    }
+
+    // 9. Payments (scoped to resident's flat; owners/tenants can submit payment confirmations)
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isActiveResident() && matchesResidentFlat(resource.data);
+      allow list: if isActiveResident() && matchesResidentFlat(resource.data);
+
+      allow create: if isValidId(paymentId) &&
+                       isOwnerOrTenant() &&
+                       isValidPayment(incoming()) &&
+                       matchesResidentFlat(incoming()) &&
+                       incoming().paidByUid == request.auth.uid &&
+                       incoming().status == 'pending_verification' &&
+                       incoming().keys().hasAll(['organizationId', 'societyId', 'flatId', 'billId', 'billingPeriod', 'amountPaid', 'paymentMethod', 'transactionRef', 'paidByUid', 'paidByName', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['organizationId', 'societyId', 'flatId', 'billId', 'billingPeriod', 'amountPaid', 'paymentMethod', 'transactionRef', 'receiptNumber', 'paidByUid', 'paidByName', 'status', 'createdAt', 'updatedAt']) &&
+                       exists(/databases/$(database)/documents/maintenance_bills/$(incoming().billId)) &&
+                       get(/databases/$(database)/documents/maintenance_bills/$(incoming().billId)).data.flatId == userDoc().flatId &&
+                       get(/databases/$(database)/documents/maintenance_bills/$(incoming().billId)).data.societyId == userDoc().societyId;
+
+      allow update, delete: if false;
+    }
+
+    // 10. Complaints (scoped to resident's flat)
+    match /complaints/{complaintId} {
+      allow get: if isValidId(complaintId) && isActiveResident() && matchesResidentFlat(resource.data);
+      allow list: if isActiveResident() && matchesResidentFlat(resource.data);
+
+      allow create: if isValidId(complaintId) &&
+                       isActiveResident() &&
+                       isValidComplaint(incoming()) &&
+                       matchesResidentFlat(incoming()) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().status == 'open' &&
+                       incoming().keys().hasAll(['organizationId', 'societyId', 'flatId', 'title', 'category', 'description', 'priority', 'status', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['organizationId', 'societyId', 'flatId', 'title', 'category', 'description', 'priority', 'status', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt']);
+
+      // Resident can close a resolved complaint; terminal 'closed' is locked
+      allow update: if isValidId(complaintId) &&
+                       isActiveResident() &&
+                       matchesResidentFlat(existing()) &&
+                       isValidComplaint(incoming()) &&
+                       existing().status == 'resolved' &&
+                       incoming().status == 'closed' &&
+                       incoming().organizationId == existing().organizationId &&
+                       incoming().societyId == existing().societyId &&
+                       incoming().flatId == existing().flatId &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // 11. Notices (read-only for active residents of that society)
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId) && isActiveResident() && matchesResidentSociety(resource.data);
+      allow list: if isActiveResident() && matchesResidentSociety(resource.data);
+      allow create, update, delete: if false;
+    }
+
+    // 12. Society Announcements (read-only for active residents of that society)
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && isActiveResident() && matchesResidentSociety(resource.data);
+      allow list: if isActiveResident() && matchesResidentSociety(resource.data);
+      allow create, update, delete: if false;
+    }
+
+    // 13. Notifications (scoped to userId)
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow update: if isValidId(notificationId) &&
+                       isSignedIn() &&
+                       existing().userId == request.auth.uid &&
+                       isValidNotification(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().organizationId == existing().organizationId &&
+                       incoming().societyId == existing().societyId &&
+                       incoming().flatId == existing().flatId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+
+      allow create, delete: if false;
+    }
+
+    // 14. Help & Support Tickets (scoped to userId & flat)
+    match /support_tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isValidId(ticketId) &&
+                       isActiveResident() &&
+                       isValidSupportTicket(incoming()) &&
+                       matchesResidentFlat(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'open' &&
+                       incoming().keys().hasAll(['organizationId', 'societyId', 'flatId', 'userId', 'userName', 'subject', 'category', 'message', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['organizationId', 'societyId', 'flatId', 'userId', 'userName', 'subject', 'category', 'message', 'status', 'createdAt', 'updatedAt']);
+
+      allow update, delete: if false;
+    }
+  }
+}

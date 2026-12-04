@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Rexon Resident</string>
+    <string name="tagline_residential">Your Society &amp; Home Portal</string>
+    <string name="auth_headline">Welcome Home</string>
+    <string name="auth_subtitle">Sign in with your Google account linked by your Society Admin in Rexon Management App.</string>
+    <string name="auth_policy_note">Access is restricted to authorized Flat Owners, Tenants, and Family Members.</string>
+    <string name="pending_access_title">Society Authorization Required</string>
+    <string name="pending_access_subtitle">Your account is not yet linked to an active flat in Rexon Management App. Share your details below with your Society Admin to activate resident access.</string>
+    <string name="error_generic_load">Unable to sync society data right now. Please try again.</string>
+</resources>

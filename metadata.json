@@ -1,0 +1,6 @@
+{
+  "name": "Rexon Resident",
+  "description": "Residential companion app for Rexon society flat owners, tenants, and authorized family members connected to the central Rexon Firebase backend.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
